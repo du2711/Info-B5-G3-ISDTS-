@@ -154,6 +154,7 @@ After running `flask seed-db`, the following local development accounts are avai
 | **Admin** | `admin@intellitrack.dev` | `admin123` |
 | **Developer** | `dev@intellitrack.dev` | `dev123` |
 | **Developer** | `sarah@intellitrack.dev` | `dev123` |
+| **Developer (Lahari)** | `lahari@intellitrack.user` | *(custom password set by Admin)* |
 | **Reporter / QA** | `reporter@intellitrack.dev` | `reporter123` |
 
 ---

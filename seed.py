@@ -66,27 +66,27 @@ def seed_database():
             'role': User.ROLE_ADMIN,
         },
         {
-            'username': 'dev_marcus',
-            'email': 'dev@intellitrack.dev',
+            'username': 'dev_akash',
+            'email': 'akash@intellitrack.dev',
             'password_hash': dev_hash,
-            'first_name': 'Marcus',
-            'last_name': 'Chen',
+            'first_name': 'Akash',
+            'last_name': 'Kumar',
             'role': User.ROLE_DEVELOPER,
         },
         {
-            'username': 'dev_sarah',
-            'email': 'sarah@intellitrack.dev',
+            'username': 'dev_laxmiJi',
+            'email': 'laxmiji@intellitrack.dev',
             'password_hash': dev_hash,
-            'first_name': 'Sarah',
-            'last_name': 'Kovacs',
+            'first_name': 'Aathi',
+            'last_name': 'Laxmi',
             'role': User.ROLE_DEVELOPER,
         },
         {
-            'username': 'reporter_alex',
-            'email': 'reporter@intellitrack.dev',
+            'username': 'reporter_hanvith',
+            'email': 'hanvith@intellitrack.dev',
             'password_hash': reporter_hash,
-            'first_name': 'Alex',
-            'last_name': 'Rivera',
+            'first_name': 'Hanvith',
+            'last_name': 'Verma',
             'role': User.ROLE_REPORTER,
         },
     ]
@@ -113,9 +113,9 @@ def seed_database():
             users[udata['username']] = existing
 
     admin_user = users['admin']
-    dev1 = users['dev_marcus']
-    dev2 = users['dev_sarah']
-    reporter = users['reporter_alex']
+    dev1 = users['dev_akash']
+    dev2 = users['dev_laxmiJi']
+    reporter = users['reporter_hanvith']
 
     # 2. Create Projects
     projects_data = [
@@ -582,7 +582,7 @@ def seed_database():
             c2 = Comment(
                 issue_id=created_issues[0].id,
                 author_id=reporter.id,
-                body="Thanks Marcus! Please ensure that when the row lock is held, the query timeout doesn't exceed 2 seconds to avoid connection pool exhaustion.",
+                body="Thanks Akash! Please ensure that when the row lock is held, the query timeout doesn't exceed 2 seconds to avoid connection pool exhaustion.",
                 created_at=datetime.utcnow() - timedelta(days=3)
             )
             c3 = Comment(
