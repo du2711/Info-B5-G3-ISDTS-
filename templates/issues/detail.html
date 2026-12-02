@@ -156,12 +156,12 @@
                     <span class="detail-label">Assignee</span>
                     <span>{{ issue.assignee.full_name if issue.assignee else 'Unassigned' }}</span>
                 </div>
-                {% if current_user.is_admin or current_user.is_developer %}
+                {% if current_user.is_admin or current_user.is_developer or current_user.is_reporter %}
                 <form method="POST" action="{{ url_for('issues.assign_issue', key=issue.issue_key) }}" class="detail-row-form">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <select name="assignee_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <select name="assignee_id" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Assign developer">
                         <option value="">Unassigned</option>
-                        {% for u in assignable_users %}<option value="{{ u.id }}" {{ 'selected' if issue.assignee_id == u.id }}>{{ u.full_name }}</option>{% endfor %}
+                        {% for u in assignable_users %}<option value="{{ u.id }}" {{ 'selected' if issue.assignee_id == u.id }}>{{ u.full_name }} ({{ u.role|title }})</option>{% endfor %}
                     </select>
                 </form>
                 {% endif %}

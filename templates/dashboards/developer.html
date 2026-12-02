@@ -7,6 +7,19 @@
 {% endblock %}
 
 {% block content %}
+{% if projects %}
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap">
+    <span class="text-muted text-sm">Active Projects:</span>
+    {% for p in projects %}
+    <a href="{{ url_for('projects.view_project', project_id=p.id) }}" class="badge badge-type"><span class="mono">{{ p.key }}</span>&nbsp;{{ p.name }}</a>
+    {% endfor %}
+</div>
+{% else %}
+<div class="toast toast-info" style="margin-bottom:16px">
+    <span>You are not assigned to any projects yet. Ask an administrator to grant project access in Users &amp; Roles so issues can be assigned to you.</span>
+</div>
+{% endif %}
+
 <div class="metrics-grid">
     <div class="stat-card">
         <div class="stat-value">{{ stats.assigned_open }}</div>
@@ -64,7 +77,47 @@
         </table>
     </div>
     {% else %}
-    <div class="empty-state-sm"><p>No issues currently assigned to you. Nice work!</p></div>
+    <div class="empty-state-sm"><p>No issues currently assigned to you. Check unassigned project issues below or wait for an assignment.</p></div>
+    {% endif %}
+</div>
+
+<div class="content-section">
+    <h2 class="section-title">Unassigned Issues in Your Projects</h2>
+    {% if unassigned_issues %}
+    <div class="table-responsive">
+        <table class="table table-hover table-compact">
+            <thead>
+                <tr>
+                    <th>Key</th>
+                    <th>Title</th>
+                    <th>Project</th>
+                    <th>Severity</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for issue in unassigned_issues %}
+                <tr>
+                    <td><a href="{{ url_for('issues.view_issue', key=issue.issue_key) }}" class="mono">{{ issue.issue_key }}</a></td>
+                    <td><a href="{{ url_for('issues.view_issue', key=issue.issue_key) }}">{{ issue.title|truncate(50) }}</a></td>
+                    <td><span class="text-muted mono">{{ issue.project.key }}</span></td>
+                    <td><span class="badge badge-severity badge-{{ issue.severity }}">{{ issue.severity|title }}</span></td>
+                    <td><span class="badge badge-status badge-{{ issue.status|replace('_','-') }}">{{ issue.status_display }}</span></td>
+                    <td>
+                        <form method="POST" action="{{ url_for('issues.assign_issue', key=issue.issue_key) }}" style="display:inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="assignee_id" value="{{ current_user.id }}">
+                            <button type="submit" class="btn btn-sm btn-secondary">Assign to Me</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state-sm"><p>No unassigned open issues in your projects.</p></div>
     {% endif %}
 </div>
 

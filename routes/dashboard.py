@@ -51,6 +51,18 @@ def developer_dashboard():
         Activity.issue_id.in_(assigned_issue_ids) if assigned_issue_ids else False
     ).order_by(Activity.created_at.desc()).limit(10).all()
 
+    # Accessible projects and unassigned open issues in those projects
+    projects = Project.query.join(ProjectMembership).filter(
+        ProjectMembership.user_id == current_user.id,
+        Project.status == Project.STATUS_ACTIVE
+    ).all()
+    project_ids = [p.id for p in projects]
+    unassigned_issues = Issue.query.filter(
+        Issue.project_id.in_(project_ids),
+        Issue.assignee_id.is_(None),
+        Issue.status.in_(Issue.OPEN_STATUSES)
+    ).order_by(Issue.created_at.desc()).limit(10).all() if project_ids else []
+
     # Workload summary
     stats = {
         'assigned_open': len(assigned_open),
@@ -64,6 +76,8 @@ def developer_dashboard():
         'dashboards/developer.html',
         stats=stats,
         work_queue=assigned_open,
+        unassigned_issues=unassigned_issues,
+        projects=projects,
         in_progress_issues=in_progress,
         critical_issues=critical_assigned,
         awaiting_qa_issues=awaiting_qa,

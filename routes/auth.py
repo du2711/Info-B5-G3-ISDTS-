@@ -17,15 +17,17 @@ def login():
         return redirect(url_for('dashboard.index'))
 
     if request.method == 'POST':
-        email = request.form.get('email', '').strip().lower()
+        identifier = request.form.get('email', '').strip()
         password = request.form.get('password', '')
         remember = bool(request.form.get('remember'))
 
-        if not email or not password:
-            flash('Please provide both email and password.', 'error')
+        if not identifier or not password:
+            flash('Please provide both email/username and password.', 'error')
             return render_template('auth/login.html')
 
-        user = User.query.filter_by(email=email).first()
+        user = User.query.filter(
+            (User.email == identifier.lower()) | (User.username == identifier)
+        ).first()
 
         if user and user.check_password(password):
             if not user.is_active:

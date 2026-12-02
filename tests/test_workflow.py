@@ -59,6 +59,11 @@ def test_role_restricted_transitions(app, sample_data):
     assert issue.status == 'reopened'
     assert issue.resolved_at is None
 
+    # Developer CAN pick up a reopened issue back to in_progress
+    ok, msg = WorkflowService.transition_issue(issue, 'in_progress', dev)
+    assert ok is True, msg
+    assert issue.status == 'in_progress'
+
 
 def test_http_transition_endpoint_enforces_rules(client, sample_data):
     login(client, 'reporter@test.dev')

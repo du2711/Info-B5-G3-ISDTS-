@@ -149,6 +149,17 @@ def create_issue():
 
         issue = IssueService.create_issue(data, reporter=current_user, project=project)
 
+        # Optional initial assignee
+        assignee_id = request.form.get('assignee_id', type=int)
+        if assignee_id:
+            assignee = User.query.filter(
+                User.id == assignee_id,
+                User.role.in_([User.ROLE_DEVELOPER, User.ROLE_ADMIN]),
+                User.is_active == True
+            ).first()
+            if assignee and assignee.has_project_access(project.id):
+                IssueService.assign_issue(issue, assignee, actor=current_user)
+
         # Handle file attachment if provided
         file = request.files.get('attachment')
         if file and file.filename:
@@ -174,9 +185,17 @@ def create_issue():
         flash(f'Issue {issue.issue_key} was created successfully.', 'success')
         return redirect(url_for('issues.view_issue', key=issue.issue_key))
 
+    project_ids = [p.id for p in projects]
+    assignable_users = User.query.join(ProjectMembership).filter(
+        ProjectMembership.project_id.in_(project_ids),
+        User.role.in_([User.ROLE_DEVELOPER, User.ROLE_ADMIN]),
+        User.is_active == True
+    ).distinct().order_by(User.first_name.asc()).all()
+
     return render_template(
         'issues/create.html',
         projects=projects,
+        assignable_users=assignable_users,
         valid_types=Issue.VALID_TYPES,
         valid_severities=Issue.VALID_SEVERITIES,
         valid_priorities=Issue.VALID_PRIORITIES,
@@ -204,9 +223,9 @@ def view_issue(key):
     # Assignable users (developers & admins in project)
     assignable_users = User.query.join(ProjectMembership).filter(
         ProjectMembership.project_id == issue.project_id,
-        User.role.in_(['developer', 'admin']),
+        User.role.in_([User.ROLE_DEVELOPER, User.ROLE_ADMIN]),
         User.is_active == True
-    ).all()
+    ).order_by(User.first_name.asc()).all()
 
     # Active sprints for assignment if applicable
     sprints = Sprint.query.filter_by(
@@ -289,7 +308,7 @@ def add_comment(key):
 @issues_bp.route('/<key>/assign', methods=['POST'])
 @login_required
 def assign_issue(key):
-    """Assign or reassign an issue."""
+    """Assign or reassign an issue (permitted for admin, developer, and reporter with project access)."""
     issue = IssueService.get_issue_by_key(key)
     if not issue:
         abort(404)
@@ -297,12 +316,13 @@ def assign_issue(key):
     if not check_project_access(issue.project_id):
         abort(403)
 
-    # Permission check: admin or developer in project
-    if not current_user.is_admin and not current_user.is_developer:
-        abort(403)
-
     assignee_id = request.form.get('assignee_id', type=int)
-    assignee = User.query.get(assignee_id) if assignee_id else None
+    assignee = None
+    if assignee_id:
+        assignee = User.query.get(assignee_id)
+        if not assignee or not assignee.is_active or assignee.role not in [User.ROLE_DEVELOPER, User.ROLE_ADMIN] or not assignee.has_project_access(issue.project_id):
+            flash('Selected user cannot be assigned to this project issue.', 'error')
+            return redirect(url_for('issues.view_issue', key=key))
 
     IssueService.assign_issue(issue, assignee, actor=current_user)
     flash(f'Issue assigned to {assignee.full_name if assignee else "Unassigned"}.', 'success')
