@@ -230,6 +230,7 @@
                         <a href="{{ url_for('issues.view_issue', key=ri.issue_key) }}" class="mono">{{ ri.issue_key }}</a>
                         <span>{{ ri.title|truncate(35) }}</span>
                         <span class="badge badge-status badge-{{ ri.status|replace('_','-') }}">{{ ri.status|replace('_',' ')|title }}</span>
+                        {% if ri.similarity_score is not none %}<span class="badge badge-match">{{ ri.similarity_score }}%</span>{% endif %}
                     </div>
                     {% endfor %}
                 </div>

@@ -1,5 +1,8 @@
-"""Resolution assistant — rule-based debugging and resolution suggestions."""
+"""Resolution assistant — ML semantic similarity and rule-based debugging suggestions."""
 
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+from models.issue import Issue
 from services.classification_service import ClassificationService
 from services.issue_service import IssueService
 
@@ -140,6 +143,80 @@ class ResolutionAssistant:
     }
 
     @classmethod
+    def find_similar_issues(
+        cls,
+        project_id: int,
+        title: str,
+        description: str = "",
+        exclude_issue_id: int | None = None,
+        top_k: int = 5,
+        threshold: float = 0.25,
+    ) -> list[dict]:
+        """
+        Find semantically similar issues within a project using TF-IDF + cosine similarity.
+
+        Returns ranked matches sorted by similarity score descending.
+        """
+        query_text = f"{title or ''} {description or ''}".strip()
+        if not query_text or not project_id:
+            return []
+
+        query = Issue.query.filter(Issue.project_id == project_id)
+        if exclude_issue_id is not None:
+            query = query.filter(Issue.id != exclude_issue_id)
+
+        candidates = query.all()
+        if len(candidates) < 1:
+            return []
+
+        candidate_texts = [
+            f"{item.title or ''} {item.description or ''}".strip()
+            for item in candidates
+        ]
+        if not any(candidate_texts):
+            return []
+
+        corpus = [query_text] + candidate_texts
+
+        try:
+            vectorizer = TfidfVectorizer(ngram_range=(1, 2), stop_words='english')
+            tfidf_matrix = vectorizer.fit_transform(corpus)
+        except ValueError:
+            # Raised when all documents contain only stop words or empty vocabulary
+            return []
+
+        # If the incoming query consists solely of stop words, no meaningful match exists
+        if tfidf_matrix[0:1].nnz == 0:
+            return []
+
+        similarities = cosine_similarity(tfidf_matrix[0:1], tfidf_matrix[1:]).flatten()
+
+        scored_matches = []
+        for idx, score in enumerate(similarities):
+            score_val = float(score)
+            if score_val >= threshold:
+                issue = candidates[idx]
+                is_resolved = issue.status in (Issue.STATUS_RESOLVED, Issue.STATUS_CLOSED)
+                res_notes = (issue.resolution_notes or '').strip() if is_resolved else ''
+                scored_matches.append((
+                    score_val,
+                    {
+                        'id': issue.id,
+                        'key': issue.issue_key,
+                        'issue_key': issue.issue_key,
+                        'title': issue.title,
+                        'status': issue.status,
+                        'category': issue.category or 'other',
+                        'severity': issue.severity,
+                        'resolution_notes': res_notes,
+                        'similarity_score': int(round(score_val * 100)),
+                    },
+                ))
+
+        scored_matches.sort(key=lambda pair: pair[0], reverse=True)
+        return [item for _, item in scored_matches[:top_k]]
+
+    @classmethod
     def get_suggestions(cls, issue):
         """
         Get comprehensive resolution suggestions for an issue.
@@ -162,23 +239,37 @@ class ResolutionAssistant:
         # Get resolution hints
         resolution_hints = cls.get_resolution_hints(category, issue.severity)
 
-        # Get related issues
-        related_issues = IssueService.get_similar_issues(issue, limit=5)
+        # Prefer TF-IDF semantic matches; fall back to keyword matching if none pass threshold
+        related_issues = cls.find_similar_issues(
+            project_id=issue.project_id,
+            title=issue.title,
+            description=issue.description or '',
+            exclude_issue_id=issue.id,
+            top_k=5,
+        )
+
+        if not related_issues:
+            fallback_issues = IssueService.get_similar_issues(issue, limit=5)
+            related_issues = [
+                {
+                    'id': ri.id,
+                    'key': ri.issue_key,
+                    'issue_key': ri.issue_key,
+                    'title': ri.title,
+                    'status': ri.status,
+                    'category': ri.category or 'other',
+                    'severity': ri.severity,
+                    'resolution_notes': (ri.resolution_notes or '') if ri.status in (Issue.STATUS_RESOLVED, Issue.STATUS_CLOSED) else '',
+                    'similarity_score': None,
+                }
+                for ri in fallback_issues
+            ]
 
         return {
             'classification': classification,
             'debugging_steps': debugging_steps,
             'resolution_hints': resolution_hints,
-            'related_issues': [
-                {
-                    'issue_key': ri.issue_key,
-                    'title': ri.title,
-                    'status': ri.status,
-                    'severity': ri.severity,
-                    'resolution_notes': ri.resolution_notes or '',
-                }
-                for ri in related_issues
-            ],
+            'related_issues': related_issues,
             'has_suggestions': True,
         }
 
@@ -194,3 +285,6 @@ class ResolutionAssistant:
         if severity == 'critical':
             hints = ["⚠ CRITICAL: Prioritize immediate investigation and hotfix"] + hints
         return hints
+
+
+find_similar_issues = ResolutionAssistant.find_similar_issues
