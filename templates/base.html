@@ -126,13 +126,13 @@
             </a>
         </nav>
         <div class="sidebar-footer">
-            <div class="sidebar-user">
+            <a href="{{ url_for('profile.view_profile') }}" class="sidebar-user" title="Open Profile">
                 <div class="avatar avatar-sm">{{ current_user.initials }}</div>
                 <div class="sidebar-user-info">
                     <span class="sidebar-user-name">{{ current_user.full_name }}</span>
                     <span class="badge badge-role badge-{{ current_user.role }}">{{ current_user.role|title }}</span>
                 </div>
-            </div>
+            </a>
         </div>
     </aside>
 
@@ -179,11 +179,15 @@
                 </div>
 
                 <div class="topbar-user-menu">
-                    <button class="topbar-user-btn" id="userMenuToggle">
-                        <div class="avatar avatar-sm">{{ current_user.initials }}</div>
-                        <span class="topbar-user-name">{{ current_user.full_name }}</span>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-                    </button>
+                    <div class="topbar-user-group">
+                        <a href="{{ url_for('profile.view_profile') }}" class="topbar-user-btn" title="Open Profile">
+                            <div class="avatar avatar-sm">{{ current_user.initials }}</div>
+                            <span class="topbar-user-name">{{ current_user.full_name }}</span>
+                        </a>
+                        <button class="topbar-icon-btn topbar-caret-btn" id="userMenuToggle" aria-label="Account menu">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+                        </button>
+                    </div>
                     <div class="dropdown-menu" id="userDropdown">
                         <div class="dropdown-header">
                             <strong>{{ current_user.full_name }}</strong>

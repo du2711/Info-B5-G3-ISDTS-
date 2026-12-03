@@ -17,6 +17,8 @@ def test_view_and_update_profile_details(client, sample_data):
     assert res.status_code == 200
     assert b'Account &amp; Profile' in res.data
     assert b'Dev Engineer' in res.data
+    assert b'href="/profile/" class="sidebar-user"' in res.data
+    assert b'href="/profile/" class="topbar-user-btn"' in res.data
 
     update_res = client.post('/profile/', data={
         'first_name': 'Akash',
