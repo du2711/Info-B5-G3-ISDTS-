@@ -7,9 +7,9 @@ IntelliTrack is a full-stack web application built with **Python 3 / Flask** and
 ## Key Features
 
 - **Role-Based Workspaces & Access Control (RBAC)**
-  - **Admin**: System overview, user & role administration (with last-admin protection), project lifecycle & archiving, sprint planning, analytics charts, CSV export, audit logs, and system configuration.
-  - **Developer**: Focused work queue, assigned/in-progress/critical metrics, investigation notes (root cause & resolution), workflow state transitions, and deterministic resolution assistance.
-  - **Reporter / QA**: Issue reporting (bugs, feature requests, enhancements, technical debt) with file attachments, awaiting-verification tracking, collaborative commenting, and fix verification / reopening.
+  - **Admin (`/admin/overview`)**: System overview, user & role administration (with last-admin protection and project membership assignment), project lifecycle & archiving, sprint planning, analytics charts, CSV export, audit logs, and system configuration.
+  - **Developer (`/developer/dashboard`)**: Dedicated Developer Workspace with filtered/paginated work queue, priority queue, workload-by-status breakdown, unassigned project issue pickup, investigation notes (root cause & resolution), workflow state transitions, and inline resolution assistance with TF-IDF similar historical issues.
+  - **Reporter / QA (`/dashboard`)**: Issue reporting (bugs, feature requests, enhancements, technical debt) with file attachments, awaiting-verification tracking, developer assignment, collaborative commenting, and fix verification / reopening.
 - **Centralized Workflow Engine**
   - Server-enforced lifecycle transitions: `Reported → Triaging → Assigned → In Progress → Code Review → QA Verification → Resolved → Closed` (with `Reopened` and QA return paths).
   - Atomic database commits recording issue state updates, chronological audit trail entries (`Activity`), and in-app `Notification` records together.
@@ -70,10 +70,12 @@ Info-B5-G3-ISDTS-/
 ├── routes/
 │   ├── __init__.py
 │   ├── auth.py                # Login, registration, logout
-│   ├── dashboard.py           # Role-aware dashboard routing
+│   ├── dashboard.py           # Role-aware dashboard routing (/dashboard)
+│   ├── developer.py           # Dedicated developer workspace (/developer/dashboard)
 │   ├── issues.py              # Issue list, create, detail, comments, transitions, uploads
 │   ├── projects.py            # Project list & detail views
 │   ├── sprints.py             # Sprint list, detail, creation, backlog assignment
+│   ├── profile.py             # User profile view, details editor, and password change
 │   ├── admin.py               # User/project admin, analytics, CSV export, audit log, settings
 │   └── api.py                 # JSON REST API (/api/v1/...)
 ├── templates/
@@ -84,6 +86,7 @@ Info-B5-G3-ISDTS-/
 │   ├── issues/                # list.html, create.html, detail.html
 │   ├── projects/              # list.html, detail.html
 │   ├── sprints/               # list.html, detail.html
+│   ├── profile/               # index.html
 │   ├── admin/                 # overview, users, user_form, projects, project_form, analytics, activity, settings
 │   ├── components/            # pagination.html, empty_state.html
 │   └── errors/                # 403.html, 404.html, 500.html

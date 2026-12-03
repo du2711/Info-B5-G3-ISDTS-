@@ -111,10 +111,25 @@ def test_admin_assigns_project_membership_and_developer_appears_in_assignee_drop
     assert assign_res.status_code == 200
     assert b'Lahari Bahari' in assign_res.data
 
-    # Lahari logs in (by username) and sees CORE-1 on her Developer Dashboard
+    # Lahari logs in (by username) and is redirected to /developer/dashboard
     client.get('/auth/logout')
-    login(client, 'lahari_dev', 'password123')
+    login_res = login(client, 'lahari_dev', 'password123')
+    assert login_res.status_code == 200
+    assert b'Developer Workspace' in login_res.data
+    assert b'CORE-1' in login_res.data
+
+    # Dedicated /developer/dashboard route enforces developer/admin role
+    dev_dash = client.get('/developer/dashboard?severity=critical')
+    assert dev_dash.status_code == 200
+    assert b'CORE-1' in dev_dash.data
+
+    # /dashboard also stays accessible for developers
     dash = client.get('/dashboard')
     assert dash.status_code == 200
     assert b'Developer Workspace' in dash.data
-    assert b'CORE-1' in dash.data
+
+    # Reporter is blocked (403) from /developer/dashboard
+    client.get('/auth/logout')
+    login(client, 'reporter@test.dev')
+    rep_dev_dash = client.get('/developer/dashboard')
+    assert rep_dev_dash.status_code == 403

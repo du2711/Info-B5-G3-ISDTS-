@@ -14,6 +14,8 @@ def login():
     if current_user.is_authenticated:
         if current_user.is_admin:
             return redirect(url_for('admin.overview'))
+        if current_user.is_developer:
+            return redirect(url_for('developer.dashboard'))
         return redirect(url_for('dashboard.index'))
 
     if request.method == 'POST':
@@ -43,6 +45,8 @@ def login():
 
             if user.is_admin:
                 return redirect(url_for('admin.overview'))
+            if user.is_developer:
+                return redirect(url_for('developer.dashboard'))
             return redirect(url_for('dashboard.index'))
         else:
             flash('Invalid email address or password.', 'error')
