@@ -102,11 +102,7 @@ def test_admin_assigns_project_membership_and_developer_appears_in_assignee_drop
     assert detail_res.status_code == 200
     assert b'Lahari Bahari' in detail_res.data
 
-    # Reporter in CORE can assign CORE-1 to Lahari Bahari
-    client.get('/auth/logout')
-    login(client, 'reporter@test.dev')
-    rep_detail = client.get('/issues/CORE-1')
-    assert b'Lahari Bahari' in rep_detail.data
+    # Admin assigns CORE-1 to Lahari Bahari
     assign_res = client.post('/issues/CORE-1/assign', data={'assignee_id': lahari.id}, follow_redirects=True)
     assert assign_res.status_code == 200
     assert b'Lahari Bahari' in assign_res.data
@@ -128,8 +124,9 @@ def test_admin_assigns_project_membership_and_developer_appears_in_assignee_drop
     assert dash.status_code == 200
     assert b'Developer Workspace' in dash.data
 
-    # Reporter is blocked (403) from /developer/dashboard
+    # Reporter is blocked (403) from /developer/dashboard and direct assign endpoint
     client.get('/auth/logout')
     login(client, 'reporter@test.dev')
     rep_dev_dash = client.get('/developer/dashboard')
     assert rep_dev_dash.status_code == 403
+    assert client.post('/issues/CORE-1/assign', data={'assignee_id': lahari.id}).status_code == 403

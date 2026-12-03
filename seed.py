@@ -56,37 +56,54 @@ def seed_database():
     )
 
     # 1. Create Users
+
     users_data = [
         {
-            'username': 'admin',
-            'email': 'admin@intellitrack.dev',
+            'username': 'saisanath',
+            'email': 'saisanath@intellitrack.dev',
             'password_hash': admin_hash,
-            'first_name': 'Eleanor',
-            'last_name': 'Vance',
+            'first_name': 'Saisanath',
+            'last_name': '',
             'role': User.ROLE_ADMIN,
         },
         {
-            'username': 'dev_akash',
-            'email': 'akash@intellitrack.dev',
-            'password_hash': dev_hash,
-            'first_name': 'Akash',
-            'last_name': 'Kumar',
-            'role': User.ROLE_DEVELOPER,
-        },
-        {
-            'username': 'dev_laxmiJi',
-            'email': 'laxmiji@intellitrack.dev',
-            'password_hash': dev_hash,
-            'first_name': 'Aathi',
-            'last_name': 'Laxmi',
-            'role': User.ROLE_DEVELOPER,
-        },
-        {
-            'username': 'reporter_hanvith',
+            'username': 'hanvith',
             'email': 'hanvith@intellitrack.dev',
-            'password_hash': reporter_hash,
+            'password_hash': dev_hash,
             'first_name': 'Hanvith',
-            'last_name': 'Verma',
+            'last_name': 'Varma',
+            'role': User.ROLE_DEVELOPER,
+        },
+        {
+            'username': 'aathilakshmi',
+            'email': 'aathilakshmi@intellitrack.dev',
+            'password_hash': dev_hash,
+            'first_name': 'Aathilakshmi',
+            'last_name': '',
+            'role': User.ROLE_DEVELOPER,
+        },
+        {
+            'username': 'deepanshu',
+            'email': 'deepanshu@intellitrack.dev',
+            'password_hash': dev_hash,
+            'first_name': 'Deepanshu',
+            'last_name': '',
+            'role': User.ROLE_DEVELOPER,
+        },
+        {
+            'username': 'lahari',
+            'email': 'lahari@intellitrack.dev',
+            'password_hash': reporter_hash,
+            'first_name': 'Lahari',
+            'last_name': '',
+            'role': User.ROLE_REPORTER,
+        },
+        {
+            'username': 'aakash',
+            'email': 'aakash@intellitrack.dev',
+            'password_hash': reporter_hash,
+            'first_name': 'Aakash',
+            'last_name': '',
             'role': User.ROLE_REPORTER,
         },
     ]
@@ -98,6 +115,7 @@ def seed_database():
             user = User(
                 username=udata['username'],
                 email=udata['email'],
+                password_hash=udata['password_hash'],
                 first_name=udata['first_name'],
                 last_name=udata['last_name'],
                 role=udata['role'],
@@ -112,10 +130,12 @@ def seed_database():
             existing.password_hash = udata['password_hash']
             users[udata['username']] = existing
 
-    admin_user = users['admin']
-    dev1 = users['dev_akash']
-    dev2 = users['dev_laxmiJi']
-    reporter = users['reporter_hanvith']
+    admin_user = users['saisanath']
+    dev1 = users['hanvith']
+    dev2 = users['aathilakshmi']
+    dev3 = users['deepanshu']
+    reporter = users['lahari']
+    reporter2 = users['aakash']
 
     # 2. Create Projects
     projects_data = [
@@ -152,7 +172,7 @@ def seed_database():
             projects[pdata['key']] = proj
 
             # Add memberships
-            for u in [admin_user, dev1, dev2, reporter]:
+            for u in [admin_user, dev1, dev2, dev3, reporter, reporter2]:
                 m = ProjectMembership(user_id=u.id, project_id=proj.id, role='member')
                 db.session.add(m)
         else:
@@ -267,7 +287,7 @@ def seed_database():
                 'root_cause': 'CSS z-index conflict on .bottom-cart-bar wrapper.',
                 'res_notes': 'Set pointer-events: none on wrapper and explicit z-index: 100 on filter toggle button.',
                 'reporter': reporter,
-                'assignee': dev1,
+                'assignee': dev3,
                 'sprint': sprint1,
                 'created_delta': 12,
                 'resolved_delta': 4,
@@ -333,7 +353,7 @@ def seed_database():
                 'actual': 'App crashes with EXC_BAD_ACCESS in NativeAuthBridge.swift:142.',
                 'root_cause': 'Context delegate invalidated when app lifecycle state changed to background.',
                 'res_notes': 'Added lifecycle listener to dismiss LAContext gracefully before suspension.',
-                'reporter': reporter,
+                'reporter': reporter2,
                 'assignee': dev2,
                 'sprint': sprint2,
                 'created_delta': 7,
@@ -377,7 +397,7 @@ def seed_database():
                 'actual': 'User forcefully logged out with session expired banner.',
                 'root_cause': 'Token validation requires identical client IP address without tolerance for mobile subnet hopping.',
                 'res_notes': '',
-                'reporter': reporter,
+                'reporter': reporter2,
                 'assignee': None,
                 'sprint': None,
                 'created_delta': 3,
@@ -400,7 +420,7 @@ def seed_database():
                 'root_cause': 'PDF template inherited CSS media (prefers-color-scheme: dark).',
                 'res_notes': 'Forced print media styles with explicit white page and ink-charcoal text.',
                 'reporter': reporter,
-                'assignee': dev1,
+                'assignee': dev3,
                 'sprint': None,
                 'created_delta': 20,
                 'resolved_delta': 15,
@@ -490,7 +510,7 @@ def seed_database():
                 'actual': 'Hardcoded value of 3600 is returned.',
                 'root_cause': 'Route YAML schema lacks cors_max_age parameter.',
                 'res_notes': '',
-                'reporter': reporter,
+                'reporter': reporter2,
                 'assignee': None,
                 'sprint': None,
                 'created_delta': 1,
@@ -582,7 +602,7 @@ def seed_database():
             c2 = Comment(
                 issue_id=created_issues[0].id,
                 author_id=reporter.id,
-                body="Thanks Akash! Please ensure that when the row lock is held, the query timeout doesn't exceed 2 seconds to avoid connection pool exhaustion.",
+                body="Thanks Hanvith! Please ensure that when the row lock is held, the query timeout doesn't exceed 2 seconds to avoid connection pool exhaustion.",
                 created_at=datetime.utcnow() - timedelta(days=3)
             )
             c3 = Comment(

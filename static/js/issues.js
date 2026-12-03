@@ -20,9 +20,9 @@
     };
   }
 
-  function getCsrfToken() {
-    const meta = document.querySelector('meta[name="csrf-token"]');
-    return meta ? meta.getAttribute('content') : '';
+  function getToken() {
+    return (window.getCsrfToken ? window.getCsrfToken() : '') ||
+      (document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '');
   }
 
   document.addEventListener('DOMContentLoaded', () => {
@@ -101,7 +101,7 @@
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'X-CSRFToken': getCsrfToken(),
+              'X-CSRFToken': getToken(),
             },
             body: JSON.stringify({
               project_id: Number(projectId),
@@ -150,9 +150,14 @@
         suggestBtn.textContent = 'Analyzing...';
 
         try {
+          const csrfToken = (window.getCsrfToken ? window.getCsrfToken() : '') ||
+            (document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '');
           const res = await fetch('/api/v1/classify', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRFToken': csrfToken,
+            },
             body: JSON.stringify({
               title,
               description,

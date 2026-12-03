@@ -1,181 +1,124 @@
 # IntelliTrack — Intelligent Software Defect Tracking System with Resolution Assistance
 
-IntelliTrack is a full-stack web application built with **Python 3 / Flask** and **Vanilla HTML5 / CSS3 / ES6+ JavaScript** that centralizes software defect reporting, deterministic classification, prioritization, workflow lifecycle management, collaboration, sprint planning, and quality analytics.
+IntelliTrack is a Flask defect tracker where reporters describe a bug in plain words and a machine-learning layer does the triage: it classifies severity and priority, compares the report with every other ticket, scores the risk, and assigns it to the developer best placed to fix it.
 
 ---
 
-## Key Features
+## Highlights
 
-- **Role-Based Workspaces & Access Control (RBAC)**
-  - **Admin (`/admin/overview`)**: System overview, user & role administration (with last-admin protection and project membership assignment), project lifecycle & archiving, sprint planning, analytics charts, CSV export, audit logs, and system configuration.
-  - **Developer (`/developer/dashboard`)**: Dedicated Developer Workspace with filtered/paginated work queue, priority queue, workload-by-status breakdown, unassigned project issue pickup, investigation notes (root cause & resolution), workflow state transitions, and inline resolution assistance with TF-IDF similar historical issues.
-  - **Reporter / QA (`/dashboard`)**: Issue reporting (bugs, feature requests, enhancements, technical debt) with file attachments, awaiting-verification tracking, developer assignment, collaborative commenting, and fix verification / reopening.
-- **Centralized Workflow Engine**
-  - Server-enforced lifecycle transitions: `Reported → Triaging → Assigned → In Progress → Code Review → QA Verification → Resolved → Closed` (with `Reopened` and QA return paths).
-  - Atomic database commits recording issue state updates, chronological audit trail entries (`Activity`), and in-app `Notification` records together.
-- **Explainable Classification & Resolution Assistant**
-  - Deterministic Python rule engine (`ClassificationService` & `ResolutionAssistant`) recommending category, severity, and priority with explicit reasons and confidence scores.
-  - Interactive suggestion preview on issue creation (explicit accept/dismiss; never silently overwrites user choices).
-  - Context-aware debugging checklists and potential duplicate/related issue detection.
-- **Analytics & Reporting**
-  - Real-time database-backed metrics: status/severity/category distributions, 30-day defect trends, average & median resolution times, backlog health score, developer workload, and project comparisons.
-  - Chart.js visualizations styled to match the design system plus one-click CSV report export.
-- **Sprint Planning**
-  - Sprint creation, status progression (`Planning → Active → Completed`), project backlog assignment, and live completion metrics.
-- **Swiss Grid × Industrial Instrument UI**
-  - Warm off-white (`#F4F1E9` / `#FBFAF6`) editorial palette, signal orange (`#E76F32`) accents, semantic status badges with text labels, monospaced technical identifiers, responsive mobile drawer, and reduced-motion support.
+- **ML triage**: severity from a model trained on 28,181 real Apache Jira issues; priority from severity × issue type. Reporters never pick severity, priority or an assignee.
+- **Workload-aware auto-assignment**: every new issue goes to the developer with the best mix of free capacity and relevant past work.
+- **ML Risk Analysis panel**: an animated, step-by-step analysis on every issue, ending in a 0–100 risk verdict with its reasons.
+- **Duplicate detection**: TF-IDF similarity search that surfaces likely duplicates and their root causes.
+- **Hand-over control**: developers request transfers to each other; admins can force-assign and lock work to a developer.
+- **Role-specific workspaces & profiles**: dedicated Developer Dashboard (`/developer/dashboard`) with filterable queue, priority queue, and unassigned issues; User Profile page (`/profile/`) to manage personal details and passwords.
+
+Roles: **Admin** (users, projects, analytics, force-assign), **Developer** (work queue, risk analysis, investigation notes, transfers), **Reporter / QA** (report issues, verify fixes).
+
+---
+
+## ML Architecture
+
+```text
+Reporter describes the problem (title + description only)
+        │
+        ▼
+┌──────────────────────────── ML triage pipeline ────────────────────────────┐
+│ 1. Text model          TF-IDF + logistic regression  → severity probabilities │
+│ 2. Escalation          critical indicators (crash, production, outage…)       │
+│ 3. Priority matrix     severity × issue type          → priority              │
+│ 4. Similarity search   TF-IDF cosine vs. project tickets → duplicates/nearest │
+│ 5. Workload model      open work weighted by severity & status                │
+│ 6. Auto-assignment     fit = expertise (past-work similarity) + availability  │
+│ 7. Risk verdict        0–100 risk score + level + reasons                     │
+└─────────────────────────────────────────────────────────────────────────────┘
+        │
+        ▼
+Developer queue (severity/priority set) → ML Risk Analysis panel → transfer / lock controls
+```
+
+| Stage | Module | What it does |
+| :--- | :--- | :--- |
+| Severity & priority | `services/ml_service.py`, `services/classification_service.py` | Trained severity classifier; explicit critical indicators escalate to critical; priority from the severity × type matrix. The server always classifies; reporters cannot override it. |
+| Ticket comparison | `services/ml_service.py` | TF-IDF (1–2 grams) fitted per project and cached until its issues change. Cosine scores ≥ 0.15 are flagged as likely duplicates. |
+| Auto-assignment | `services/assignment_service.py` | **Workload** = Σ severity weight (critical 5, major 3, minor 2, trivial 1) × status share (assigned/in progress/reopened 1.0, code review 0.6, QA 0.3). **Expertise** = best similarity between the new issue and the developer's past issues. Fit = 0.55·expertise + 0.45·availability, shifting to 0.35/0.65 for critical issues so they reach someone free fast. |
+| Risk analysis | `services/risk_service.py`, `static/js/risk.js` | Risk = 100 × Σ p(severity) × weight (critical 1.0, major 0.66, minor 0.33, trivial 0); a critical indicator sets a floor of 80. Levels: ≥75 critical, ≥50 high, ≥25 moderate, else low. Every number shown is computed server-side. |
+| Hand-over control | `services/transfer_service.py`, `models/assignment.py` | Transfers need a reason and move only when the target accepts. Admin force-assign **locks** the issue so it cannot be transferred. Every step is logged and notified. |
+
+### The severity model
+
+Trained on [GitBugs](https://github.com/av9ash/gitbugs) (Patil 2025, CC BY 4.0, arXiv:2504.09651): Hadoop, HBase and Spark, 28,181 issues, 60/20/20 stratified split. Severity is heavily imbalanced (major 74%, critical 3%), so each class is weighted by rarity and by how costly a mistake on it is (critical highest).
+
+| Held-out test set (5,637 issues) | Result |
+| :--- | :--- |
+| Macro-F1 | **0.395** (95% CI 0.374–0.418) |
+| Accuracy | 0.684 |
+| Critical recall | 0.425 |
+| Duplicate retrieval (1,021 known pairs): known duplicate in top 5 | **51.9%** |
+
+Retrain and re-evaluate:
+
+```powershell
+git clone https://github.com/av9ash/gitbugs.git ..\gitbugs
+pip install -r ml\requirements-train.txt
+python ml\train_severity.py ..\gitbugs
+python ml\evaluate_retrieval.py ..\gitbugs
+```
 
 ---
 
 ## Technology Stack
 
-- **Backend**: Python 3, Flask, Flask-SQLAlchemy, Flask-Login, Flask-WTF (CSRF), Werkzeug password hashing, SQLite (PostgreSQL-compatible via `DATABASE_URL`)
-- **Frontend**: HTML5, CSS3 (custom design tokens, zero CSS frameworks), Vanilla ES6+ JavaScript, Jinja2 templates, Chart.js 4, inline SVGs
-- **Testing**: Pytest + Flask test client with isolated in-memory SQLite database
+- **Backend**: Python 3.11+, Flask, Flask-SQLAlchemy, Flask-Login, Flask-WTF, Alembic, SQLite (PostgreSQL via `DATABASE_URL`)
+- **ML**: scikit-learn (TF-IDF, logistic regression, cosine similarity), joblib
+- **Frontend**: Jinja2, HTML5, CSS3 design tokens, vanilla JavaScript, Chart.js
+- **Testing**: Pytest with an in-memory SQLite database
 
 ---
 
-## Architecture & Directory Structure
+## Run Locally (Windows PowerShell)
 
-```text
-Browser → Flask Routes & REST API (/api/v1) → Business Services → SQLAlchemy Models → SQLite / PostgreSQL
-```
-
-```text
-Info-B5-G3-ISDTS-/
-├── app.py                     # Flask app factory, CLI commands, error handlers, security headers
-├── config.py                  # Development, Testing, and Production config classes
-├── extensions.py              # SQLAlchemy, LoginManager, and CSRFProtect instances
-├── seed.py                    # Repeatable demo data seeder
-├── requirements.txt           # Python dependencies
-├── .env.example               # Environment configuration template
-├── models/
-│   ├── __init__.py
-│   ├── user.py                # User model with password hashing & RBAC helpers
-│   ├── project.py             # Project & ProjectMembership models
-│   ├── issue.py               # Core Issue model with lifecycle & metadata
-│   ├── comment.py             # Issue discussion comments
-│   ├── activity.py            # Chronological audit log
-│   ├── attachment.py          # File attachment metadata
-│   ├── sprint.py              # Agile sprints
-│   ├── release.py             # Software releases / milestones
-│   └── notification.py        # In-app user notifications
-├── services/
-│   ├── workflow_service.py    # Centralized state machine & role transition rules
-│   ├── issue_service.py       # Issue CRUD, filtering, pagination, duplicate search
-│   ├── classification_service.py # Explainable keyword/matrix categorization & priority
-│   ├── resolution_assistant.py   # Debugging checklists & related issue suggestions
-│   ├── analytics_service.py   # Database-backed quality metrics & workload queries
-│   └── notification_service.py   # In-app notification dispatch & read tracking
-├── routes/
-│   ├── __init__.py
-│   ├── auth.py                # Login, registration, logout
-│   ├── dashboard.py           # Role-aware dashboard routing (/dashboard)
-│   ├── developer.py           # Dedicated developer workspace (/developer/dashboard)
-│   ├── issues.py              # Issue list, create, detail, comments, transitions, uploads
-│   ├── projects.py            # Project list & detail views
-│   ├── sprints.py             # Sprint list, detail, creation, backlog assignment
-│   ├── profile.py             # User profile view, details editor, and password change
-│   ├── admin.py               # User/project admin, analytics, CSV export, audit log, settings
-│   └── api.py                 # JSON REST API (/api/v1/...)
-├── templates/
-│   ├── base.html              # Shared authenticated shell (sidebar, topbar, search, notifications)
-│   ├── base_unauth.html       # Minimal shell for auth & error pages
-│   ├── auth/                  # login.html, register.html
-│   ├── dashboards/            # reporter.html, developer.html
-│   ├── issues/                # list.html, create.html, detail.html
-│   ├── projects/              # list.html, detail.html
-│   ├── sprints/               # list.html, detail.html
-│   ├── profile/               # index.html
-│   ├── admin/                 # overview, users, user_form, projects, project_form, analytics, activity, settings
-│   ├── components/            # pagination.html, empty_state.html
-│   └── errors/                # 403.html, 404.html, 500.html
-├── static/
-│   ├── css/                   # tokens.css, layout.css, components.css
-│   ├── js/                    # app.js, issues.js, dashboard.js
-│   └── uploads/               # Uploaded issue attachments
-└── tests/
-    ├── conftest.py
-    ├── test_auth.py
-    ├── test_issues.py
-    ├── test_workflow.py
-    ├── test_permissions.py
-    └── test_api.py
-```
-
----
-
-## Local Setup & Execution (Windows PowerShell)
-
-### 1. Create and Activate Virtual Environment
+Requires **Python 3.11 or newer**.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-```
-
-### 2. Install Dependencies
-
-```powershell
 pip install -r requirements.txt
-```
-
-### 3. Configure Environment Variables
-
-```powershell
 Copy-Item .env.example .env
-```
-
-Edit `.env` to set a strong `SECRET_KEY` (and optional PostgreSQL `DATABASE_URL` when deploying beyond SQLite).
-
-### 4. Initialize and Seed Database
-
-```powershell
 $env:FLASK_APP = "app.py"
 flask init-db
 flask seed-db
-```
-
-### 5. Run the Application Locally
-
-```powershell
 python app.py
 ```
 
-Open **http://127.0.0.1:5000** in your browser.
+Open **http://127.0.0.1:5000**. Set a strong `SECRET_KEY` in `.env`, and use a WSGI server (Waitress or Gunicorn) behind HTTPS in production.
 
-> **Production Note**: Do not use Flask's built-in development server in production. Use a WSGI server such as **Waitress** (Windows) or **Gunicorn** (Linux) behind a reverse proxy with HTTPS enabled.
-
----
-
-## Demo Development Accounts
-
-After running `flask seed-db`, the following local development accounts are available:
+### Team accounts (seeded)
 
 | Role | Email | Password |
 | :--- | :--- | :--- |
-| **Admin** | `admin@intellitrack.dev` | `admin123` |
-| **Developer** | `dev@intellitrack.dev` | `dev123` |
-| **Developer** | `sarah@intellitrack.dev` | `dev123` |
-| **Developer (Lahari)** | `lahari@intellitrack.user` | *(custom password set by Admin)* |
-| **Reporter / QA** | `reporter@intellitrack.dev` | `reporter123` |
+| **Admin** | `saisanath@intellitrack.dev` (Saisanath) | `admin123` |
+| **Developer** | `hanvith@intellitrack.dev` (Hanvith Varma) | `dev123` |
+| **Developer** | `aathilakshmi@intellitrack.dev` (Aathilakshmi) | `dev123` |
+| **Developer** | `deepanshu@intellitrack.dev` (Deepanshu) | `dev123` |
+| **Reporter / QA** | `lahari@intellitrack.dev` (Lahari) | `reporter123` |
+| **Reporter / QA** | `aakash@intellitrack.dev` (Aakash) | `reporter123` |
+
+Passwords are stored only as scrypt hashes; override them with `SEED_ADMIN_PASSWORD`, `SEED_DEV_PASSWORD` and `SEED_REPORTER_PASSWORD`.
+
+### Demo
+
+1. Sign in as Lahari and report *"Payment page crashes and customers cannot complete checkout"* in E-Commerce Platform. No severity or priority is asked for.
+2. It is saved as **Critical / Urgent** and auto-assigned to the developer with the most free capacity; the timeline explains why.
+3. Sign in as that developer and open the issue: the **ML Risk Analysis** panel runs and ends in a critical-risk verdict.
+4. As a developer, request a transfer on another issue; as Saisanath, force-assign and lock one.
 
 ---
 
-## Running Automated Tests
+## Tests
 
 ```powershell
-python -m pytest -v
+python -m pytest -q
 ```
 
-Tests run against an isolated in-memory SQLite database (`TestingConfig`) and verify authentication, RBAC, project-level authorization (IDOR protection), issue CRUD, attachments, workflow state enforcement, classification, resolution suggestions, REST API responses, analytics queries, and CSV export.
-
----
-
-## Known Limitations & Planned Extensions
-
-- **External AI / LLM Resolution**: The current `ResolutionAssistant` uses deterministic rule-based classification, keyword heuristics, and debugging playbooks so the app runs offline with zero API keys. The service interface is structured to accept an optional LLM adapter later.
-- **Email & WebSockets**: Notifications are persisted in-app and loaded via `/api/v1/notifications`. SMTP email dispatch and WebSocket push notifications are not configured.
-- **PDF Report Export**: Analytics export is implemented in CSV format (`/admin/analytics/export`). PDF generation is left as a planned extension.
-- **CI/CD & GitHub Webhooks**: Webhook listeners for GitHub PR/commit synchronization are not implemented in v1.
-- **Release Readiness UI**: The `Release` SQLAlchemy model is persisted and seeded, while dedicated release milestone management pages remain a future enhancement.
+129 tests cover authentication, CSRF, RBAC and IDOR protection, workflow rules, uploads, profile management, the REST API, analytics, and the ML layer (severity model, similarity, auto-assignment, transfers and risk analysis).

@@ -239,37 +239,42 @@ class ResolutionAssistant:
         # Get resolution hints
         resolution_hints = cls.get_resolution_hints(category, issue.severity)
 
-        # Prefer TF-IDF semantic matches; fall back to keyword matching if none pass threshold
-        related_issues = cls.find_similar_issues(
-            project_id=issue.project_id,
-            title=issue.title,
-            description=issue.description or '',
-            exclude_issue_id=issue.id,
-            top_k=5,
-        )
+        # Get related issues
+        related_issues = IssueService.get_similar_issues(issue, limit=5)
 
-        if not related_issues:
-            fallback_issues = IssueService.get_similar_issues(issue, limit=5)
-            related_issues = [
-                {
-                    'id': ri.id,
-                    'key': ri.issue_key,
-                    'issue_key': ri.issue_key,
-                    'title': ri.title,
-                    'status': ri.status,
-                    'category': ri.category or 'other',
-                    'severity': ri.severity,
-                    'resolution_notes': (ri.resolution_notes or '') if ri.status in (Issue.STATUS_RESOLVED, Issue.STATUS_CLOSED) else '',
-                    'similarity_score': None,
-                }
-                for ri in fallback_issues
-            ]
+        from services.assignment_service import AssignmentService
+        from services import risk_service
+        ranking = AssignmentService.rank(issue)
+        risk = risk_service.analyze(issue, classification, ranking)
+        assignment_ranking = [
+            {
+                'name': r['user'].full_name,
+                'user_id': r['user'].id,
+                'score': r['score'],
+                'reason': r['reason'],
+            }
+            for r in ranking
+        ]
 
         return {
             'classification': classification,
             'debugging_steps': debugging_steps,
             'resolution_hints': resolution_hints,
-            'related_issues': related_issues,
+            'related_issues': [
+                {
+                    'issue_key': ri.issue_key,
+                    'title': ri.title,
+                    'status': ri.status,
+                    'severity': ri.severity,
+                    'resolution_notes': ri.resolution_notes or '',
+                    'root_cause': ri.root_cause or '',
+                    'similarity': getattr(ri, 'similarity', None),
+                    'similarity_score': int(round(ri.similarity * 100)) if getattr(ri, 'similarity', None) is not None else None,
+                }
+                for ri in related_issues
+            ],
+            'assignment_ranking': assignment_ranking,
+            'risk': risk,
             'has_suggestions': True,
         }
 

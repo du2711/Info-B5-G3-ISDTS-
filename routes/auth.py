@@ -1,11 +1,37 @@
 """Authentication routes for login, logout, and registration."""
 
-from flask import Blueprint, render_template, redirect, url_for, flash, request
+import time
+from collections import defaultdict
+from threading import Lock
+from flask import Blueprint, render_template, redirect, url_for, flash, request, current_app
 from flask_login import login_user, logout_user, current_user, login_required
 from models.user import User
 from extensions import db
 
 auth_bp = Blueprint('auth', __name__)
+
+
+class LoginRateLimiter:
+    """Sliding-window IP rate limiter to defend against brute-force password attacks."""
+    def __init__(self):
+        self._attempts = defaultdict(list)
+        self._lock = Lock()
+
+    def is_limited(self, ip_address, max_attempts=5, window_seconds=60):
+        now = time.time()
+        with self._lock:
+            self._attempts[ip_address] = [t for t in self._attempts[ip_address] if now - t < window_seconds]
+            if len(self._attempts[ip_address]) >= max_attempts:
+                return True
+            self._attempts[ip_address].append(now)
+            return False
+
+    def reset(self, ip_address):
+        with self._lock:
+            self._attempts.pop(ip_address, None)
+
+
+login_limiter = LoginRateLimiter()
 
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
@@ -19,6 +45,14 @@ def login():
         return redirect(url_for('dashboard.index'))
 
     if request.method == 'POST':
+        client_ip = request.remote_addr or '127.0.0.1'
+        # Check rate limiting (disabled during standard automated test runs unless explicitly tested)
+        is_testing = current_app.config.get('TESTING', False) and not request.headers.get('X-Test-Rate-Limit')
+        if not is_testing and login_limiter.is_limited(client_ip, max_attempts=5, window_seconds=60):
+            current_app.logger.warning(f"Security Alert: Rate limit exceeded on /auth/login from ip={client_ip}")
+            flash('Too many login attempts. Please wait 1 minute before trying again.', 'error')
+            return render_template('auth/login.html'), 429
+
         identifier = request.form.get('email', '').strip()
         password = request.form.get('password', '')
         remember = bool(request.form.get('remember'))
@@ -33,10 +67,13 @@ def login():
 
         if user and user.check_password(password):
             if not user.is_active:
+                current_app.logger.warning(f"Security Alert: Deactivated user '{identifier}' attempted login from ip={client_ip}")
                 flash('Your account has been deactivated. Please contact an administrator.', 'error')
                 return render_template('auth/login.html')
 
+            login_limiter.reset(client_ip)
             login_user(user, remember=remember)
+            current_app.logger.info(f"User '{user.username}' successfully authenticated from ip={client_ip}")
             flash(f'Welcome back, {user.full_name}!', 'success')
 
             next_page = request.args.get('next')
@@ -49,6 +86,7 @@ def login():
                 return redirect(url_for('developer.dashboard'))
             return redirect(url_for('dashboard.index'))
         else:
+            current_app.logger.warning(f"Security Alert: Failed login attempt for identifier='{identifier}' from ip={client_ip}")
             flash('Invalid email address or password.', 'error')
 
     return render_template('auth/login.html')
@@ -67,7 +105,6 @@ def register():
         last_name = request.form.get('last_name', '').strip()
         password = request.form.get('password', '')
         confirm_password = request.form.get('confirm_password', '')
-        role = request.form.get('role', User.ROLE_REPORTER)
 
         # Validation
         if not username or not email or not password:
@@ -90,8 +127,9 @@ def register():
             flash('This username is already taken.', 'error')
             return render_template('auth/register.html')
 
-        if role not in User.VALID_ROLES or role == User.ROLE_ADMIN:
-            role = User.ROLE_REPORTER
+        # Public self-registration strictly assigns the reporter role.
+        # Any role parameter submitted by the client is ignored to prevent privilege escalation.
+        role = User.ROLE_REPORTER
 
         user = User(
             username=username,

@@ -51,8 +51,8 @@ def view_profile():
         location = request.form.get('location', '').strip()
         bio = request.form.get('bio', '').strip()
 
-        if not first_name or not last_name or not username or not email:
-            flash('First name, last name, username, and email are required.', 'error')
+        if not first_name or not username or not email:
+            flash('First name, username, and email are required.', 'error')
             return render_template('profile/index.html', **_build_profile_context())
 
         if '@' not in email or '.' not in email.split('@')[-1]:
