@@ -189,10 +189,10 @@
                         </button>
                     </div>
                     <div class="dropdown-menu" id="userDropdown">
-                        <div class="dropdown-header">
+                        <a href="{{ url_for('profile.view_profile') }}" class="dropdown-header" style="display:flex">
                             <strong>{{ current_user.full_name }}</strong>
                             <small>{{ current_user.email }}</small>
-                        </div>
+                        </a>
                         <div class="dropdown-divider"></div>
                         <a href="{{ url_for('profile.view_profile') }}" class="dropdown-item">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
