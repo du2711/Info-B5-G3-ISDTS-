@@ -13,3 +13,7 @@ scikit-learn==1.9.1
 joblib==1.6.0
 gunicorn==21.2.0
 psycopg2-binary==2.9.10
+Flask-Limiter==4.1.1
+pyotp==2.12.4
+qrcode==8.2
+Pillow==13.0.0
