@@ -73,20 +73,20 @@
 
                     <div class="form-group">
                         <label class="form-label">Notification Preferences</label>
-                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;padding:10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper)">
-                            <label class="text-sm" style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                        <div class="prefs-grid">
+                            <label class="checkbox-row">
                                 <input type="checkbox" name="notify_assigned" value="1" {{ 'checked' if user.notify_assigned }}>
                                 <span>Issue assigned to me</span>
                             </label>
-                            <label class="text-sm" style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                            <label class="checkbox-row">
                                 <input type="checkbox" name="notify_status" value="1" {{ 'checked' if user.notify_status }}>
                                 <span>Status transitions</span>
                             </label>
-                            <label class="text-sm" style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                            <label class="checkbox-row">
                                 <input type="checkbox" name="notify_comment" value="1" {{ 'checked' if user.notify_comment }}>
                                 <span>Comments &amp; @mentions</span>
                             </label>
-                            <label class="text-sm" style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                            <label class="checkbox-row">
                                 <input type="checkbox" name="notify_transfer" value="1" {{ 'checked' if user.notify_transfer }}>
                                 <span>Transfer requests</span>
                             </label>
