@@ -1,6 +1,6 @@
 """Workflow engine — manages issue lifecycle transitions."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from extensions import db
 from models.issue import Issue
 from models.activity import Activity

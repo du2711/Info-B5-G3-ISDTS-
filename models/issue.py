@@ -1,6 +1,6 @@
 """Issue model — the core of IntelliTrack."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from extensions import db, utcnow
 
 

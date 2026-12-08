@@ -1,7 +1,7 @@
 """Database seeding script with realistic defect tracking data."""
 
 import os
-from datetime import datetime, timedelta
+from datetime import datetime, timezone, timedelta
 from dotenv import load_dotenv
 from werkzeug.security import generate_password_hash
 from extensions import db

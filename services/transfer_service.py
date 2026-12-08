@@ -12,7 +12,7 @@ Rules
 * Any reassignment cancels pending transfer requests for the issue.
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from extensions import db
 from models.activity import Activity

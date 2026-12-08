@@ -1,7 +1,7 @@
 """Notification service for creating and managing in-app user notifications."""
 
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from extensions import db
 from models.notification import Notification
 from models.project import ProjectMembership

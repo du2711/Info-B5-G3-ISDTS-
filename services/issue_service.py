@@ -1,6 +1,6 @@
 """Issue service — business logic for issue CRUD and queries."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import or_, func
 from extensions import db
 from models.issue import Issue

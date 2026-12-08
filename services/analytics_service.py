@@ -1,6 +1,6 @@
 """Analytics service for system metrics, defect statistics, and reporting."""
 
-from datetime import datetime, timedelta
+from datetime import datetime, timezone, timedelta
 from sqlalchemy import func, or_
 from extensions import db
 from models.issue import Issue

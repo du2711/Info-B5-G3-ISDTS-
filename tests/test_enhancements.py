@@ -1,7 +1,7 @@
 """Tests for Kanban board, ML feedback tracking, SLA alerts, @mentions, notification prefs, and CSV import."""
 
 import io
-from datetime import datetime, timedelta
+from datetime import datetime, timezone, timedelta
 from extensions import db
 from models.issue import Issue
 from models.notification import Notification
