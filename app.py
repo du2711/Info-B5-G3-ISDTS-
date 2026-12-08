@@ -180,10 +180,10 @@ def create_app(config_name=None):
             return url_for(request.endpoint, **args)
 
         return {
-            'now': datetime.utcnow(),
+            'now': datetime.now(timezone.utc).replace(tzinfo=None),
             'unread_notifications_count': unread_notifications,
             'app_name': 'IntelliTrack',
-            'current_year': datetime.utcnow().year,
+            'current_year': datetime.now(timezone.utc).replace(tzinfo=None).year,
             'url_for_page': url_for_page,
             'csp_nonce': getattr(g, 'csp_nonce', ''),
         }

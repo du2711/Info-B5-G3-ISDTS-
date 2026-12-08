@@ -99,7 +99,7 @@ class IssueService:
                     )
                     db.session.add(activity)
 
-        issue.updated_at = datetime.utcnow()
+        issue.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
         db.session.commit()
         return issue, changes
 
@@ -167,7 +167,7 @@ class IssueService:
 
         old_assignee_id = issue.assignee_id
         issue.assignee_id = assignee.id if assignee else None
-        issue.updated_at = datetime.utcnow()
+        issue.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
         # If newly assigned and still in reported/triaging, move to assigned
         if assignee and issue.status in ['reported', 'triaging']:
