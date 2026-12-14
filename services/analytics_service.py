@@ -4,7 +4,7 @@ from datetime import datetime, timezone, timedelta
 from sqlalchemy import func, or_
 from extensions import db
 from models.issue import Issue
-from models.project import Project
+from models.project import Project,ProjectMembership
 from models.user import User
 from models.sprint import Sprint
 
@@ -13,11 +13,13 @@ class AnalyticsService:
     """Calculates defect metrics and analytics from persisted database records."""
 
     @staticmethod
-    def get_overview_stats(project_id=None):
+    def get_overview_stats(project_id=None,project_ids=None):
         """Get aggregate counts for dashboard KPI cards."""
         query = Issue.query
         if project_id:
             query = query.filter(Issue.project_id == project_id)
+        elif project_ids is not None:
+            query = query.filter(Issue.project_id.in_(project_ids))
 
         total = query.count()
         open_count = query.filter(Issue.status.in_(Issue.OPEN_STATUSES)).count()
@@ -26,8 +28,19 @@ class AnalyticsService:
         resolved = query.filter(Issue.status == Issue.STATUS_RESOLVED).count()
         closed = query.filter(Issue.status == Issue.STATUS_CLOSED).count()
 
-        active_projects = Project.query.filter_by(status=Project.STATUS_ACTIVE).count()
-        active_users = User.query.filter_by(is_active=True).count()
+        active_project_query = Project.query.filter_by(status=Project.STATUS_ACTIVE)
+        active_user_query = User.query.filter_by(is_active=True)
+
+        if project_id is not None:
+            active_project_query = active_project_query.filter(Project.id == project_id)
+            active_user_query = active_user_query.join(ProjectMembership).filter(ProjectMembership.project_id == project_id)
+
+        elif project_ids is not None:
+            active_project_query = active_project_query.filter(Project.id.in_(project_ids))
+            active_user_query = active_user_query.join(ProjectMembership).filter(ProjectMembership.project_id.in_(project_ids))
+
+        active_projects = active_project_query.count()
+        active_users = active_user_query.distinct().count()
 
         return {
             'total_issues': total,
@@ -41,13 +54,16 @@ class AnalyticsService:
         }
 
     @staticmethod
-    def get_status_distribution(project_id=None):
+    def get_status_distribution(project_id=None,project_ids=None):
         """Return distribution of issues by status."""
         query = db.session.query(
             Issue.status, func.count(Issue.id)
         )
         if project_id:
             query = query.filter(Issue.project_id == project_id)
+        elif project_ids is not None:
+            query = query.filter(Issue.project_id.in_(project_ids))
+
         results = query.group_by(Issue.status).all()
 
         # Format labels nicely
@@ -57,13 +73,16 @@ class AnalyticsService:
         return {'labels': labels, 'values': values, 'raw': raw}
 
     @staticmethod
-    def get_severity_distribution(project_id=None):
+    def get_severity_distribution(project_id=None,project_ids=None):
         """Return distribution of issues by severity."""
         query = db.session.query(
             Issue.severity, func.count(Issue.id)
         )
         if project_id:
             query = query.filter(Issue.project_id == project_id)
+        elif project_ids is not None:
+            query = query.filter(Issue.project_id.in_(project_ids))
+
         results = query.group_by(Issue.severity).all()
 
         labels = [sev.title() for sev, _ in results]
@@ -72,13 +91,16 @@ class AnalyticsService:
         return {'labels': labels, 'values': values, 'raw': raw}
 
     @staticmethod
-    def get_category_distribution(project_id=None):
+    def get_category_distribution(project_id=None,project_ids=None):
         """Return distribution of issues by category."""
         query = db.session.query(
             Issue.category, func.count(Issue.id)
         )
         if project_id:
             query = query.filter(Issue.project_id == project_id)
+        elif project_ids is not None:
+            query = query.filter(Issue.project_id.in_(project_ids))
+
         results = query.group_by(Issue.category).all()
 
         labels = [cat.replace('_', ' ').title() if cat else 'Other' for cat, _ in results]
@@ -87,7 +109,7 @@ class AnalyticsService:
         return {'labels': labels, 'values': values, 'raw': raw}
 
     @staticmethod
-    def get_issues_over_time(project_id=None, days=30):
+    def get_issues_over_time(project_id=None, days=30,project_ids=None):
         """Return counts of issues reported per day over the specified window."""
         start_date = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days)
         query = db.session.query(
@@ -97,6 +119,8 @@ class AnalyticsService:
 
         if project_id:
             query = query.filter(Issue.project_id == project_id)
+        elif project_ids is not None:
+            query = query.filter(Issue.project_id.in_(project_ids))
 
         results = query.group_by(func.date(Issue.created_at)).order_by('report_date').all()
 
@@ -110,8 +134,92 @@ class AnalyticsService:
 
         return {'labels': labels, 'values': values}
 
+
     @staticmethod
-    def get_resolution_times(project_id=None):
+    def get_issue_lifecycle_over_time(project_id=None, days=30, project_ids=None):
+        """Compare reported and resolved issues for each day in the selected window."""
+        today = datetime.now(timezone.utc).replace(tzinfo=None).date()
+        start_day = today - timedelta(days=days - 1)
+
+        start_datetime = datetime.combine(start_day, datetime.min.time())
+        end_datetime = datetime.combine(
+            today + timedelta(days=1),
+            datetime.min.time()
+        )
+
+        reported_query = db.session.query(
+            func.date(Issue.created_at).label('event_date'),
+            func.count(Issue.id).label('count')
+        ).filter(
+            Issue.created_at >= start_datetime,
+            Issue.created_at < end_datetime
+        )
+
+        resolved_query = db.session.query(
+            func.date(Issue.resolved_at).label('event_date'),
+            func.count(Issue.id).label('count')
+        ).filter(
+            Issue.resolved_at.isnot(None),
+            Issue.resolved_at >= start_datetime,
+            Issue.resolved_at < end_datetime,
+            Issue.status.in_([
+                Issue.STATUS_RESOLVED,
+                Issue.STATUS_CLOSED
+            ])
+        )
+
+        if project_id is not None:
+            reported_query = reported_query.filter(
+                Issue.project_id == project_id
+            )
+            resolved_query = resolved_query.filter(
+                Issue.project_id == project_id
+            )
+        elif project_ids is not None:
+            reported_query = reported_query.filter(
+                Issue.project_id.in_(project_ids)
+            )
+            resolved_query = resolved_query.filter(
+                Issue.project_id.in_(project_ids)
+            )
+
+        reported_results = reported_query.group_by(
+            func.date(Issue.created_at)
+        ).all()
+
+        resolved_results = resolved_query.group_by(
+            func.date(Issue.resolved_at)
+        ).all()
+
+        reported_map = {
+            str(row.event_date): row.count
+            for row in reported_results
+        }
+        resolved_map = {
+            str(row.event_date): row.count
+            for row in resolved_results
+        }
+
+        labels = []
+        reported_values = []
+        resolved_values = []
+
+        for day_offset in range(days):
+            current_day = start_day + timedelta(days=day_offset)
+            date_label = current_day.strftime('%Y-%m-%d')
+
+            labels.append(date_label)
+            reported_values.append(reported_map.get(date_label, 0))
+            resolved_values.append(resolved_map.get(date_label, 0))
+
+        return {
+            'labels': labels,
+            'reported_values': reported_values,
+            'resolved_values': resolved_values
+        }
+
+    @staticmethod
+    def get_resolution_times(project_id=None,project_ids=None):
         """Calculate resolution time statistics (in hours) for resolved/closed issues."""
         query = Issue.query.filter(
             Issue.resolved_at.isnot(None),
@@ -119,6 +227,8 @@ class AnalyticsService:
         )
         if project_id:
             query = query.filter(Issue.project_id == project_id)
+        elif project_ids is not None:
+            query = query.filter(Issue.project_id.in_(project_ids))
 
         resolved_issues = query.all()
         if not resolved_issues:

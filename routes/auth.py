@@ -40,8 +40,6 @@ def _complete_login(user, remember=False, next_page=None, client_ip='127.0.0.1')
         flash('Administrators must enable Two-Factor Authentication before accessing the workspace.', 'info')
         return redirect(url_for('auth.setup_2fa'))
 
-    flash(f'Welcome back, {user.full_name}!', 'success')
-
     if is_safe_redirect_url(next_page):
         return redirect(next_page)
 

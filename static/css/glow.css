@@ -63,6 +63,9 @@
 .stat-card[data-tilt]:hover {
   border-color: var(--glare-rim);
   box-shadow: var(--shadow-md);
+  translate: 0 -5px;
+  scale: 1.02;
+  z-index: 5;
 }
 
 .tilt-card > *,

@@ -31,13 +31,13 @@
   --shimmer-base: #e7ede9;
   --shimmer-highlight: #f4f8f5;
 
-  /* Sidebar Surface (Grounded Pine Slate) */
-  --sidebar-bg: #111c17;
-  --sidebar-bg-dark: #0b1410;
-  --sidebar-bg-active: #1a2b23;
-  --sidebar-border: rgba(241, 245, 243, 0.08);
-  --sidebar-text: #a9bbb2;
-  --sidebar-text-active: #ffffff;
+  /* Sidebar Surface - Light Theme */
+  --sidebar-bg: #ffffff;
+  --sidebar-bg-dark: #f1f5f2;
+  --sidebar-bg-active: #e5f2e9;
+  --sidebar-border: rgba(17, 24, 21, 0.10);
+  --sidebar-text: #475550;
+  --sidebar-text-active: #15803d;
 
   /* Semantic Status Palette */
   --status-open: #0f5278;

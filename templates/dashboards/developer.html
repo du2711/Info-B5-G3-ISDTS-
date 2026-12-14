@@ -21,27 +21,78 @@
 </div>
 {% endif %}
 
-<div class="metrics-grid">
-    <div class="stat-card tilt-card" data-tilt>
+<div class="metrics-grid developer-metrics-grid">
+
+    <!-- Assigned Open -->
+    <div class="stat-card tilt-card stat-card-assigned" data-tilt>
+        <div class="stat-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2">
+                <path d="M3 7h7l2 2h9v10H3z"/>
+            </svg>
+        </div>
         <div class="stat-value">{{ stats.assigned_open }}</div>
         <div class="stat-label">Assigned Open</div>
+        <small class="text-muted">Issues assigned and awaiting work</small>
     </div>
-    <div class="stat-card stat-card-warning tilt-card" data-tilt>
+
+    <!-- In Progress -->
+    <div class="stat-card tilt-card stat-card-progress" data-tilt>
+        <div class="stat-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2">
+                <path d="M8 6l-4 6 4 6"/>
+                <path d="M16 6l4 6-4 6"/>
+            </svg>
+        </div>
         <div class="stat-value">{{ stats.in_progress }}</div>
         <div class="stat-label">In Progress</div>
+        <small class="text-muted">Issues actively being developed</small>
     </div>
-    <div class="stat-card stat-card-danger tilt-card" data-tilt>
+
+    <!-- Critical Issues -->
+    <div class="stat-card tilt-card stat-card-critical" data-tilt>
+        <div class="stat-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2">
+                <path d="M12 3L2.5 20h19L12 3z"/>
+                <path d="M12 9v5"/>
+                <path d="M12 17h.01"/>
+            </svg>
+        </div>
         <div class="stat-value">{{ stats.critical }}</div>
         <div class="stat-label">Critical Issues</div>
+        <small class="text-muted">High-impact issues requiring attention</small>
     </div>
-    <div class="stat-card tilt-card" data-tilt>
+
+    <!-- Awaiting QA -->
+    <div class="stat-card tilt-card stat-card-qa" data-tilt>
+        <div class="stat-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 7v5l3 2"/>
+            </svg>
+        </div>
         <div class="stat-value">{{ stats.awaiting_qa }}</div>
         <div class="stat-label">Awaiting QA</div>
+        <small class="text-muted">Issues waiting for QA verification</small>
     </div>
-    <div class="stat-card stat-card-success tilt-card" data-tilt>
+
+    <!-- Resolved -->
+    <div class="stat-card tilt-card stat-card-resolved" data-tilt>
+        <div class="stat-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="m8 12 3 3 5-6"/>
+            </svg>
+        </div>
         <div class="stat-value">{{ stats.resolved_count }}</div>
         <div class="stat-label">Resolved</div>
+        <small class="text-muted">Successfully resolved issues</small>
     </div>
+
 </div>
 
 <!-- Work Queue with Search, Filters, Sorting & Pagination -->

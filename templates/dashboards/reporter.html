@@ -10,32 +10,105 @@
 {% endblock %}
 
 {% block content %}
-<div class="metrics-grid">
-    <div class="stat-card tilt-card" data-tilt>
+<div class="metrics-grid reporter-metrics-grid">
+
+    <!-- Total Reported -->
+    <div class="stat-card tilt-card stat-card-total" data-tilt>
+        <div class="stat-icon">
+            <svg viewBox="0 0 24 24">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <path d="M14 2v6h6M8 13h8M8 17h8"/>
+            </svg>
+        </div>
         <div class="stat-value">{{ stats.total_reported }}</div>
         <div class="stat-label">Total Reported</div>
+        <small class="text-muted">All issues submitted by you</small>
     </div>
-    <div class="stat-card tilt-card" data-tilt>
+
+    <!-- Open Issues -->
+    <div class="stat-card tilt-card stat-card-open" data-tilt>
+        <div class="stat-icon">
+            <svg viewBox="0 0 24 24">
+                <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+            </svg>
+        </div>
         <div class="stat-value">{{ stats.open_reported }}</div>
         <div class="stat-label">Open Issues</div>
+        <small class="text-muted">Issues currently in open statuses</small>
     </div>
-    <div class="stat-card tilt-card" data-tilt>
+
+    <!-- In Progress -->
+    <div class="stat-card tilt-card stat-card-progress" data-tilt>
+        <div class="stat-icon">
+            <svg viewBox="0 0 24 24">
+                <path d="M20 7v5h-5"/>
+                <path d="M4 17v-5h5"/>
+                <path d="M5.6 9A7 7 0 0 1 17.3 6L20 12"/>
+                <path d="M18.4 15A7 7 0 0 1 6.7 18L4 12"/>
+            </svg>
+        </div>
         <div class="stat-value">{{ stats.in_progress }}</div>
         <div class="stat-label">In Progress</div>
+        <small class="text-muted">Being actively worked on</small>
     </div>
-    <div class="stat-card tilt-card" data-tilt>
+
+    <!-- Awaiting Verification -->
+    <div class="stat-card tilt-card stat-card-awaiting" data-tilt>
+        <div class="stat-icon">
+            <svg viewBox="0 0 24 24">
+                <path d="M6 2h12M6 22h12M7 2c0 5 5 6 5 10s-5 5-5 10M17 2c0 5-5 6-5 10s5 5 5 10"/>
+            </svg>
+        </div>
         <div class="stat-value">{{ stats.awaiting_verification }}</div>
         <div class="stat-label">Awaiting Verification</div>
+        <small class="text-muted">Issues waiting for your QA review</small>
     </div>
-    <div class="stat-card tilt-card" data-tilt>
-        <div class="stat-value">{{ stats.recently_resolved }}</div>
-        <div class="stat-label">Recently Resolved</div>
+
+    <!-- Resolved Issues -->
+    <div class="stat-card tilt-card stat-card-resolved" data-tilt>
+        <div class="stat-icon">
+            <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10"/>
+                <path d="m8 12 3 3 5-6"/>
+            </svg>
+        </div>
+        <div class="stat-value">{{ stats.resolved_issues }}</div>
+        <div class="stat-label">Resolved Issues</div>
+        <small class="text-muted">Resolved and closed issues</small>
     </div>
+
 </div>
 
 <div class="content-grid">
     <div class="content-section">
-        <h2 class="section-title">Recent Issues</h2>
+        <div class="section-header">
+            <div>
+                <h2 class="section-title">Recent Issues</h2>
+                <small class="text-muted">
+                    Your 10 latest reported issues across all statuses.
+                </small>
+            </div>
+        </div>
+        <p id="reporterFilterEmpty" class="text-muted" hidden>
+            No issues match your search or selected status.
+        </p>
+
+        <div class="reporter-issue-filters">
+            <input type="text" id="reporterIssuesSearch" class="form-control" placeholder="Search by issue key or title...">
+            <select id="reporterStatusFilter" class="form-select">
+                <option value="">All Statuses</option>
+                <option value="reported">Reported</option>
+                <option value="triaging">Triaging</option>
+                <option value="assigned">Assigned</option>
+                <option value="in_progress">In Progress</option>
+                <option value="code_review">Code Review</option>
+                <option value="qa_verification">QA Verification</option>
+                <option value="resolved">Resolved</option>
+                <option value="closed">Closed</option>
+                <option value="reopened">Reopened</option>
+            </select>
+        </div>
+
         {% if recent_issues %}
         <div class="table-responsive">
             <table class="table table-hover">
@@ -51,7 +124,7 @@
                 </thead>
                 <tbody>
                     {% for issue in recent_issues %}
-                    <tr class="cursor-pointer" data-href="{{ url_for('issues.view_issue', key=issue.issue_key) }}" data-issue-preview="{{ issue.issue_key }}">
+                    <tr class="cursor-pointer reporter-issue-row" data-status="{{ issue.status | lower }}" data-search="{{ (issue.issue_key ~ ' ' ~ issue.title)|lower }}" data-href="{{ url_for('issues.view_issue', key=issue.issue_key) }}" data-issue-preview="{{ issue.issue_key }}">
                         <td><span class="mono">{{ issue.issue_key }}</span></td>
                         <td>{{ issue.title|truncate(60) }}</td>
                         <td>{{ issue.project.name }}</td>
@@ -72,6 +145,27 @@
     </div>
 
     <div class="content-section">
+
+        <!-- Personal Issue Status Chart -->
+        <div class="reporter-chart-section">
+            <h2 class="section-title">My Issue Status</h2>
+            <p class="text-muted">
+                Personal overview of your reported issues.
+            </p>
+    
+            <div style="height: 260px; position: relative;">
+                <canvas
+                    id="reporterStatusChart"
+                    data-open="{{ stats.open_reported }}"
+                    data-progress="{{ stats.in_progress }}"
+                    data-verification="{{ stats.awaiting_verification }}"
+                    data-resolved="{{ stats.resolved_issues }}">
+                </canvas>
+            </div>
+        </div>
+    
+        <hr>
+    
         <h2 class="section-title">Awaiting Your Verification</h2>
         {% if awaiting_verification %}
         <div class="table-responsive">
@@ -79,7 +173,7 @@
                 <thead><tr><th>Key</th><th>Title</th><th>Assignee</th></tr></thead>
                 <tbody>
                     {% for issue in awaiting_verification %}
-                    <tr class="cursor-pointer" data-href="{{ url_for('issues.view_issue', key=issue.issue_key) }}" data-issue-preview="{{ issue.issue_key }}">
+                    <tr class="cursor-pointer reporter-issue-row" data-status="{{ issue.status }}" data-search="{{ (issue.issue_key ~ ' ' ~ issue.title)|lower }}" data-href="{{ url_for('issues.view_issue', key=issue.issue_key) }}" data-issue-preview="{{ issue.issue_key }}">
                         <td><span class="mono">{{ issue.issue_key }}</span></td>
                         <td>{{ issue.title|truncate(50) }}</td>
                         <td>{{ issue.assignee.full_name if issue.assignee else 'Unassigned' }}</td>
@@ -112,4 +206,9 @@
     </div>
 </div>
 {% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}?v=3"></script>
+<script src="{{ url_for('static', filename='js/reporter_dashboard.js') }}?v=2"></script>
 {% endblock %}

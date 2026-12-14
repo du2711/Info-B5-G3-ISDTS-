@@ -15,7 +15,9 @@ IntelliTrack is a Flask defect tracker where reporters describe a bug in plain w
 - **Hand-over control**: developers request transfers to each other; admins can force-assign and lock work to a developer.
 - **Role-specific workspaces & profiles**: dedicated Developer Dashboard (`/developer/dashboard`) with filterable queue, priority queue, SLA aging alerts, and unassigned issues; User Profile page (`/profile/`) to manage personal details, passwords, 2FA, and notification preferences.
 - **Collaboration & Sprint Kanban**: drag-and-drop Sprint Kanban board, `@username` mentions in comments, and CSV bulk issue import with auto-classification.
-- **ML feedback tracking**: records ML vs. human severity agreement rate in `/admin/analytics`.
+- **Advanced dashboard analytics**: Admin analytics dashboard with KPI cards, issue status and severity distribution, category breakdown, issue trends, and project/developer performance insights.
+- **Issue lifecycle visualization**: Compares daily reported and resolved issues over a selectable date range, helping administrators understand issue inflow and resolution trends.
+- **ML feedback tracking**: Records the ML vs. human severity agreement rate in `/admin/analytics`.
 
 Roles: **Admin** (users, projects, analytics, force-assign), **Developer** (work queue, risk analysis, investigation notes, transfers), **Reporter / QA** (report issues, verify fixes).
 
@@ -108,7 +110,7 @@ Open **http://127.0.0.1:5000**. Set a strong `SECRET_KEY` in `.env`, and use a W
 | **Reporter / QA** | `lahari@intellitrack.dev` (Lahari Bhairi) | `reporter123` |
 | **Reporter / QA** | `aakash@intellitrack.dev` (Aakash) | `reporter123` |
 
-These six are the only accounts. `flask seed-db` merges the older demo accounts in the shipped database (`admin@`, `akash@`, `laxmiji@intellitrack.dev`, `lahari@intellitrack.user`) into them, keeping their issues and history.
+These six are the only accounts. `flask seed-db` merges the older demo accounts in the shipped database (`admin@`, `akash@`, `laxmiji@intellitrack.dev`, `lahari@intellitrack.user`) into them, keeping their issues and history. An old account that appears in the audit log is retired (hidden, no sign-in) rather than deleted, because that log is append-only.
 
 Passwords are stored only as scrypt hashes; override them with `SEED_ADMIN_PASSWORD`, `SEED_DEV_PASSWORD` and `SEED_REPORTER_PASSWORD`.
 
@@ -120,6 +122,17 @@ Passwords are stored only as scrypt hashes; override them with `SEED_ADMIN_PASSW
 4. As a developer, request a transfer on another issue; as Saisanath, force-assign and lock one.
 
 ---
+
+## API reference
+
+[docs/API_REFERENCE.md](docs/API_REFERENCE.md) is generated from the code. After adding or changing
+an `/api/v1` route, give it a docstring and run:
+
+```powershell
+python scripts/generate_api_docs.py
+```
+
+The tests fail if the file is out of date or a route has no description.
 
 ## Tests
 

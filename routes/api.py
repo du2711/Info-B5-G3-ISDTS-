@@ -4,6 +4,8 @@ from flask import Blueprint, jsonify, request, abort
 from flask_login import login_required, current_user
 from extensions import db, limiter
 from models.issue import Issue
+from models.activity import Activity
+from models.comment import Comment
 from models.project import Project
 from models.notification import Notification
 from services.issue_service import IssueService
@@ -12,9 +14,80 @@ from services.classification_service import ClassificationService
 from services.resolution_assistant import ResolutionAssistant
 from services.analytics_service import AnalyticsService
 from services.notification_service import NotificationService
+from services import guide_service
 
 api_bp = Blueprint('api', __name__)
 limiter.limit("60 per minute")(api_bp)
+def _get_analytics_scope():
+    """
+    Determine which projects the current user
+    is authorized to access for analytics.
+    """
+
+    raw_project_id = request.args.get('project_id')
+
+    # Explicit project selection
+    if raw_project_id not in (None, ''):
+
+        try:
+            project_id = int(raw_project_id)
+
+        except (TypeError, ValueError):
+            return None, (
+                jsonify({
+                    'success': False,
+                    'error': 'project_id must be an integer'
+                }), 400
+            )
+
+        if project_id <= 0:
+            return None, (
+                jsonify({
+                    'success': False,
+                    'error': 'project_id must be positive'
+                }), 400
+            )
+
+        project = db.session.get(Project, project_id)
+
+        if not project:
+            return None, (
+                jsonify({
+                    'success': False,
+                    'error': 'Project not found'
+                }), 404
+            )
+
+        if not current_user.has_project_access(project_id):
+            return None, (
+                jsonify({
+                    'success': False,
+                    'error': 'Forbidden'
+                }), 403
+            )
+
+        return {
+            'project_id': project_id,
+            'project_ids': None
+        }, None
+
+    # Admin can access all projects
+    if current_user.is_admin:
+        return {
+            'project_id': None,
+            'project_ids': None
+        }, None
+
+    # Other users can access only their memberships
+    accessible_ids = [
+        membership.project_id
+        for membership in current_user.memberships.all()
+    ]
+
+    return {
+        'project_id': None,
+        'project_ids': accessible_ids
+    }, None
 
 
 @api_bp.route('/issues', methods=['GET'])
@@ -104,6 +177,115 @@ def get_issue(key):
         'available_transitions': WorkflowService.get_available_transitions(issue, current_user),
     })
 
+@api_bp.route('/issues/<key>/timeline', methods=['GET'])
+@login_required
+def get_issue_timeline(key):
+    """Return a unified chronological timeline of issue activities and comments."""
+
+    issue = IssueService.get_issue_by_key(key)
+
+    # Validate issue
+    if not issue:
+        return jsonify({
+            'success': False,
+            'error': f'Issue {key} not found'
+        }), 404
+
+    # Enforce project-level authorization
+    if not current_user.has_project_access(issue.project_id):
+        return jsonify({
+            'success': False,
+            'error': 'Forbidden'
+        }), 403
+
+    # Validate result limit
+    raw_limit = request.args.get('limit', '50')
+
+    try:
+        limit = int(raw_limit)
+    except (TypeError, ValueError):
+        return jsonify({
+            'success': False,
+            'error': 'limit must be an integer'
+        }), 400
+
+    if not 1 <= limit <= 100:
+        return jsonify({
+            'success': False,
+            'error': 'limit must be between 1 and 100'
+        }), 400
+
+    # Retrieve issue activity records
+    activities = Activity.query.filter_by(
+        issue_id=issue.id
+    ).order_by(
+        Activity.created_at.desc(),
+        Activity.id.desc()
+    ).limit(limit).all()
+
+    # Retrieve issue comments
+    comments = Comment.query.filter_by(
+        issue_id=issue.id
+    ).order_by(
+        Comment.created_at.desc(),
+        Comment.id.desc()
+    ).limit(limit).all()
+
+    timeline = []
+
+    # Convert activities into timeline entries
+    for activity in activities:
+        timeline.append({
+            'id': activity.id,
+            'item_type': 'activity',
+            'issue_id': issue.id,
+            'actor_id': activity.actor_id,
+            'actor_name': (
+                activity.actor.full_name if activity.actor else None
+            ),
+            'event_type': activity.event_type,
+            'event_display': activity.event_display,
+            'field_name': activity.field_name,
+            'old_value': activity.old_value,
+            'new_value': activity.new_value,
+            'details': activity.details,
+            'created_at': activity.created_at.isoformat()
+        })
+
+    # Convert comments into timeline entries
+    for comment in comments:
+        timeline.append({
+            'id': comment.id,
+            'item_type': 'comment',
+            'issue_id': issue.id,
+            'actor_id': comment.author_id,
+            'actor_name': (
+                comment.author.full_name if comment.author else None
+            ),
+            'event_type': 'commented',
+            'event_display': 'Commented',
+            'field_name': None,
+            'old_value': None,
+            'new_value': None,
+            'details': comment.body,
+            'created_at': comment.created_at.isoformat()
+        })
+
+    # Sort both activity and comment entries together
+    timeline.sort(
+        key=lambda item: item['created_at'],
+        reverse=True
+    )
+
+    timeline = timeline[:limit]
+
+    return jsonify({
+        'success': True,
+        'issue_key': issue.issue_key,
+        'count': len(timeline),
+        'data': timeline
+    })
+
 
 @api_bp.route('/issues/<key>/transition', methods=['POST'])
 @login_required
@@ -154,6 +336,27 @@ def get_suggestions(key):
         'success': True,
         'data': suggestions,
     })
+
+
+@api_bp.route('/guide/tickets', methods=['GET'])
+@login_required
+def guide_tickets():
+    """Tickets the "Guide me" walkthroughs can be run on."""
+    return jsonify({'success': True, **guide_service.ticket_choices(current_user)})
+
+
+@api_bp.route('/guide/tickets/<key>', methods=['GET'])
+@login_required
+def guide_ticket_hints(key):
+    """History-based hints for one ticket."""
+    issue = IssueService.get_issue_by_key(key)
+    if not issue:
+        return jsonify({'success': False, 'error': f'Issue {key} not found'}), 404
+
+    if not current_user.has_project_access(issue.project_id):
+        return jsonify({'success': False, 'error': 'Forbidden'}), 403
+
+    return jsonify({'success': True, **guide_service.ticket_hints(issue, current_user)})
 
 
 @api_bp.route('/classify', methods=['POST'])
@@ -238,28 +441,122 @@ def search():
 @api_bp.route('/analytics/overview', methods=['GET'])
 @login_required
 def analytics_overview():
-    """Get high-level summary KPIs."""
-    project_id = request.args.get('project_id', type=int)
-    stats = AnalyticsService.get_overview_stats(project_id=project_id)
-    return jsonify({'success': True, 'data': stats})
+    """Get secure dashboard KPI statistics."""
+
+    scope, error = _get_analytics_scope()
+
+    if error:
+        return error
+
+    stats = AnalyticsService.get_overview_stats(**scope)
+
+    return jsonify({
+        'success': True,
+        'data': stats
+    })
+
+
+@api_bp.route('/analytics/resolution-times', methods=['GET'])
+@login_required
+def analytics_resolution_times():
+    """Get resolution time metrics."""
+
+    scope, error = _get_analytics_scope()
+
+    if error:
+        return error
+
+    data = AnalyticsService.get_resolution_times(**scope)
+
+    return jsonify({
+        'success': True,
+        'data': data
+    })
 
 
 @api_bp.route('/analytics/charts/<chart_type>', methods=['GET'])
 @login_required
 def get_chart_data(chart_type):
-    """Fetch structured dataset for Chart.js graphs."""
-    project_id = request.args.get('project_id', type=int)
+    """Get project-authorized analytics chart data."""
+
+    scope, error = _get_analytics_scope()
+
+    if error:
+        return error
 
     if chart_type == 'status':
-        data = AnalyticsService.get_status_distribution(project_id=project_id)
-    elif chart_type == 'severity':
-        data = AnalyticsService.get_severity_distribution(project_id=project_id)
-    elif chart_type == 'category':
-        data = AnalyticsService.get_category_distribution(project_id=project_id)
-    elif chart_type == 'timeline':
-        days = request.args.get('days', 30, type=int)
-        data = AnalyticsService.get_issues_over_time(project_id=project_id, days=days)
-    else:
-        return jsonify({'success': False, 'error': f'Unknown chart type {chart_type}'}), 400
 
-    return jsonify({'success': True, 'data': data})
+        data = AnalyticsService.get_status_distribution(
+            **scope
+        )
+
+    elif chart_type == 'severity':
+
+        data = AnalyticsService.get_severity_distribution(
+            **scope
+        )
+
+    elif chart_type == 'category':
+
+        data = AnalyticsService.get_category_distribution(
+            **scope
+        )
+
+    elif chart_type == 'timeline':
+
+        raw_days = request.args.get('days', '30')
+
+        try:
+            days = int(raw_days)
+
+        except (TypeError, ValueError):
+            return jsonify({
+                'success': False,
+                'error': 'days must be an integer'
+            }), 400
+
+        if not 1 <= days <= 365:
+            return jsonify({
+                'success': False,
+                'error': 'days must be between 1 and 365'
+            }), 400
+
+        data = AnalyticsService.get_issues_over_time(
+            days=days,
+            **scope
+        )
+
+    elif chart_type == 'lifecycle':
+
+        raw_days = request.args.get('days', '30')
+
+        try:
+            days = int(raw_days)
+        except (TypeError, ValueError):
+            return jsonify({
+                'success': False,
+                'error': 'days must be an integer'
+            }), 400
+
+        if not 1 <= days <= 365:
+            return jsonify({
+                'success': False,
+                'error': 'days must be between 1 and 365'
+            }), 400
+
+        data = AnalyticsService.get_issue_lifecycle_over_time(
+            days=days,
+            **scope
+        )
+
+    else:
+
+        return jsonify({
+            'success': False,
+            'error': f'Unknown chart type {chart_type}'
+        }), 400
+
+    return jsonify({
+        'success': True,
+        'data': data
+    })
